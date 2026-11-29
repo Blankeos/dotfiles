@@ -6,6 +6,7 @@ tap "btwld/fvm", "https://github.com/btwld/homebrew-fvm.git"
 brew "fvm"
 brew "cocoapods"
 brew "ios-deploy"
+brew "xcodegen"  # generates Xcode projects from YAML (e.g. iOS app extensions / widgets)
 brew "ios-webkit-debug-proxy"
 brew "openjdk"
 brew "openjdk@11"
