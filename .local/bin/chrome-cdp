@@ -1,0 +1,78 @@
+#!/bin/bash
+# Launch (or focus) a dedicated Chrome with remote debugging (CDP) for agent-browser.
+# One instance per identity: separate user-data-dir + port, never shared.
+# Raycast/Tinycast wrapper: ~/.config/raycast/scripts/chrome-cdp.sh. Docs: chrome-cdp.md next to it.
+
+set -euo pipefail
+# Launchers can run with a bare PATH; lsof/pgrep live in /usr/sbin + /usr/bin.
+PATH="$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+
+usage() {
+  cat <<'EOF'
+Usage: chrome-cdp [work|personal]   launch or focus that instance (default: work)
+       chrome-cdp status            show which instances are listening
+
+Profiles:
+  work      :9222  ~/dotfiles/.local/chrome-cdp
+  personal  :9223  ~/dotfiles/.local/chrome-cdp-personal
+
+Connect: agent-browser --cdp <port> <command>
+EOF
+}
+
+# Sets CDP_PORT + USER_DATA_DIR for a profile name.
+# "work" keeps the ORIGINAL dir (.local/chrome-cdp) so existing logins persist.
+resolve() {
+  case "$1" in
+    work)     CDP_PORT=9222; USER_DATA_DIR="$HOME/dotfiles/.local/chrome-cdp" ;;
+    personal) CDP_PORT=9223; USER_DATA_DIR="$HOME/dotfiles/.local/chrome-cdp-personal" ;;
+    *) return 1 ;;
+  esac
+}
+PROFILES=(work personal)
+PROFILE_DIRECTORY="Default"   # profile folder inside USER_DATA_DIR (persistent)
+
+listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+
+case "${1:-work}" in
+  -h|--help|help) usage; exit 0 ;;
+  status)
+    for p in "${PROFILES[@]}"; do
+      resolve "$p"
+      if listening "$CDP_PORT"; then s="up"; else s="down"; fi
+      printf '%-9s :%s  %s\n' "$p" "$CDP_PORT" "$s"
+    done
+    exit 0
+    ;;
+esac
+
+PROFILE="${1:-work}"
+if ! resolve "$PROFILE"; then
+  echo "Unknown profile: $PROFILE (use work|personal)" >&2
+  usage >&2
+  exit 1
+fi
+
+mkdir -p "$USER_DATA_DIR"
+
+# Already listening? Focus that instance — don't open another blank window.
+if listening "$CDP_PORT"; then
+  # Anchor the match so ".../chrome-cdp" doesn't also match ".../chrome-cdp-personal"
+  PID=$(pgrep -f -- "--user-data-dir=${USER_DATA_DIR}( |\$)" | head -1 || true)
+  if [ -n "$PID" ]; then
+    osascript -e "tell application \"System Events\" to set frontmost of first process whose unix id is $PID to true" >/dev/null 2>&1 || true
+  fi
+  echo "Chrome CDP ($PROFILE) already on :$CDP_PORT — focused"
+  exit 0
+fi
+
+# No URL → Chrome restores last session from USER_DATA_DIR
+open -na "Google Chrome" --args \
+  --remote-debugging-port="$CDP_PORT" \
+  --user-data-dir="$USER_DATA_DIR" \
+  --profile-directory="$PROFILE_DIRECTORY" \
+  --no-first-run \
+  --no-default-browser-check
+
+echo "Chrome CDP ($PROFILE) listening on :$CDP_PORT"
+echo "Connect: agent-browser --cdp $CDP_PORT <command>"

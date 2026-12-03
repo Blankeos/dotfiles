@@ -1,7 +1,6 @@
 # Chrome CDP
 
-Raycast script that launches a dedicated Chrome instance with remote debugging
-for `agent-browser`. One instance per identity (separate user-data-dir + port),
+Launches a dedicated Chrome instance with remote debugging for `agent-browser`. One instance per identity (separate user-data-dir + port),
 so work and personal agents never share sessions and can run at the same time.
 
 ## Instances
@@ -11,7 +10,10 @@ so work and personal agents never share sessions and can run at the same time.
 | `work` | `9222` | `~/dotfiles/.local/chrome-cdp` (original dir, kept so logins persist) |
 | `personal` | `9223` | `~/dotfiles/.local/chrome-cdp-personal` |
 
-Script: `~/.config/raycast/scripts/chrome-cdp.sh` (via dotfiles).
+- **CLI (the logic):** `~/dotfiles/.local/bin/chrome-cdp`, stowed to `~/.local/bin` (on PATH).
+  `chrome-cdp [work|personal]`, `chrome-cdp status`, `chrome-cdp --help`. Default is `work`.
+- **Raycast/Tinycast:** `~/.config/raycast/scripts/chrome-cdp.sh` is only the `@raycast`
+  headers plus `exec ~/dotfiles/.local/bin/chrome-cdp "$1"`. Edit profiles/ports in the CLI.
 
 Sign into sites once in each window — cookies/logins stick in the dir across
 launches.
@@ -40,13 +42,13 @@ Settings → Commands → **Chrome CDP** → Edit:
 Verify which instance is up:
 
 ```bash
-lsof -nP -iTCP:9222 -sTCP:LISTEN   # work
-lsof -nP -iTCP:9223 -sTCP:LISTEN   # personal
+chrome-cdp status
 ```
 
 ## Usage
 
-1. Tinycast (or Raycast) → **Chrome CDP** → `work` or `personal`
+1. Tinycast (or Raycast) → **Chrome CDP** → `work` or `personal`, or from a terminal:
+   `chrome-cdp personal`
 2. Drive it (pin ONE port per agent, never give an agent both):
    ```bash
    agent-browser --cdp 9222 open https://example.com   # work

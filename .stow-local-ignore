@@ -12,3 +12,4 @@ VIVALDI_GUIDE.md
 .config/zed/settings.json.back
 bootstrap
 \.categories
+\.local/chrome-cdp.*
